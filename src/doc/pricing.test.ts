@@ -3,14 +3,17 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, menuDoPreset, mesclarConfig, novaProposta } from "./config";
 import {
   acrescimo,
+  arredondarPacote,
   brlBR,
   calcular,
   calcularOpenBar,
   faixaOpenBar,
+  misturaMarcas,
   numBR,
   parseBR,
   parseData,
   regime,
+  textoDeslocamento,
 } from "./pricing";
 
 const cfg = DEFAULT_CONFIG;
@@ -35,14 +38,14 @@ describe("R2 open bar (planilha CALCULOS OPEN BAR)", () => {
 
   it("reproduz as células-base da planilha (2026, 4h)", () => {
     const p = { ...novaProposta(cfg), convidados: 150, duracao: 4, data: "10/03/2026" };
-    expect(calcularOpenBar(p, cfg).valores).toEqual([8100, 7350, 6600, 5250]);
+    expect(calcularOpenBar(p, cfg).valores).toEqual([8100, 7400, 6600, 5300]);
     const p2 = { ...p, convidados: 500 };
     expect(calcularOpenBar(p2, cfg).valores).toEqual([26000, 23500, 21000, 17500]);
   });
 
   it("horas são lineares (base 4h)", () => {
     const p = { ...novaProposta(cfg), convidados: 100, duracao: 2, data: "10/03/2026" };
-    expect(calcularOpenBar(p, cfg).valores).toEqual([2750, 2500, 2250, 1750]);
+    expect(calcularOpenBar(p, cfg).valores).toEqual([2800, 2500, 2300, 1800]);
     const p8 = { ...p, duracao: 8 };
     expect(calcularOpenBar(p8, cfg).valores).toEqual([11000, 10000, 9000, 7000]);
   });
@@ -60,7 +63,7 @@ describe("R2 open bar (planilha CALCULOS OPEN BAR)", () => {
     const c = calcularOpenBar(p, cfg);
     expect(c.faixa).toBe(100);
     expect(c.acrescimoPct).toBe(10);
-    expect(c.valores.map((v) => Math.round(v))).toEqual([6050, 5500, 4950, 3850]);
+    expect(c.valores.map((v) => Math.round(v))).toEqual([6100, 5500, 5000, 3900]);
   });
 
   it("ajuste geral aplica em todas as opções", () => {
@@ -71,7 +74,7 @@ describe("R2 open bar (planilha CALCULOS OPEN BAR)", () => {
       data: "10/03/2026",
       ajuste: { tipo: "pct" as const, valor: -10 },
     };
-    expect(calcularOpenBar(p, cfg).valores).toEqual([4950, 4500, 4050, 3150]);
+    expect(calcularOpenBar(p, cfg).valores).toEqual([5000, 4500, 4100, 3200]);
   });
 });
 
@@ -79,7 +82,7 @@ describe("R3 limitado (PDF Tallita)", () => {
   it("150/200 unidades × R$16/17/18/20", () => {
     const c = calcular({ ...novaProposta(cfg), convidados: 20 }, cfg);
     expect(c.regime).toBe("limitado");
-    expect(c.limitado.totais[0]).toEqual([2400, 2550, 2700, 3000]);
+    expect(c.limitado.totais[0]).toEqual([2400, 2600, 2700, 3000]);
     expect(c.limitado.totais[1]).toEqual([3200, 3400, 3600, 4000]);
   });
 });
@@ -251,5 +254,53 @@ describe("XV anos / drinks sem álcool", () => {
     expect(m.presets.sem).toEqual(cfg.presets.sem);
     expect(m.catalogo.map((x) => x.id)).toContain("apple-kiwi");
     expect(m.catalogo.length).toBe(cfg.catalogo.length);
+  });
+});
+
+describe("regras de preço do bot", () => {
+  const caso = (convidados: number) =>
+    calcularOpenBar({ ...novaProposta(cfg), convidados, duracao: 4, data: "10/03/2026" }, cfg);
+
+  it("27 e 70 convidados cobram o mínimo de 70; 90 usa a aba 100; 120 a aba 120", () => {
+    expect(caso(27).faixa).toBe(70);
+    expect(caso(70).faixa).toBe(70);
+    expect(caso(27).valores).toEqual([3900, 3500, 3200, 2500]);
+    expect(caso(90).faixa).toBe(100);
+    expect(caso(120).faixa).toBe(120);
+  });
+
+  it("todas as células da planilha antes de arredondar (abas × horas × opções × acréscimos)", () => {
+    const datas = ["10/03/2026", "10/02/2027", "10/06/2027", "10/10/2027"];
+    let conferidos = 0;
+    for (const f of cfg.openBar.faixas)
+      for (let h = 2; h <= 8; h++)
+        for (const data of datas) {
+          const c = calcularOpenBar(
+            { ...novaProposta(cfg), convidados: f.convidados, duracao: h, data },
+            cfg,
+          );
+          const pct = acrescimo(data, cfg).pct;
+          c.valoresBase.forEach((v, i) => {
+            expect(v).toBeCloseTo(((f.convidados * f.pessoa[i]!) / 4) * h * (1 + pct / 100), 6);
+            conferidos++;
+          });
+        }
+    expect(conferidos).toBe(1680);
+  });
+
+  it("arredonda para cima em R$ 100", () => {
+    expect(arredondarPacote(5534.38)).toBe(5600);
+    expect(arredondarPacote(6000)).toBe(6000);
+    expect(arredondarPacote(6000.0000000001)).toBe(6000);
+  });
+
+  it("mistura de marcas", () => {
+    expect(misturaMarcas(5500, 5000)).toBe(5300);
+  });
+
+  it("deslocamento", () => {
+    expect(textoDeslocamento("")).toBe("A CONFIRMAR");
+    expect(textoDeslocamento("R$ R$ 500,00")).toBe("R$ 500,00");
+    expect(textoDeslocamento("isento")).toBe("R$ ISENTO");
   });
 });

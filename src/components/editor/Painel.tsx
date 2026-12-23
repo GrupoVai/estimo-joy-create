@@ -237,11 +237,11 @@ export function Painel({
               }
             />
           </Campo>
-          <Campo label="Deslocamento (R$)" hint="Vazio = ISENTO">
+          <Campo label="Deslocamento (R$)" hint="Vazio = A CONFIRMAR">
             <Input
               value={p.deslocamento}
               onChange={(e) => setField({ deslocamento: e.target.value })}
-              placeholder="ISENTO"
+              placeholder="valor ou isento"
             />
           </Campo>
           <Campo label="Contato (opcional)">

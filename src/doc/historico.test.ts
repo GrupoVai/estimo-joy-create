@@ -27,7 +27,7 @@ describe("histórico de orçamentos", () => {
     h = r1.historico;
     expect(r1.novaVersao).toBe(true);
     expect(h).toHaveLength(1);
-    expect(ultimaVersao(h[0]!).valores[0]).toBe(6050);
+    expect(ultimaVersao(h[0]!).valores[0]).toBe(6100);
     expect(temAlteracoes(p, h)).toBe(false);
 
     // salvar de novo sem mudar nada: não cria versão
@@ -43,8 +43,8 @@ describe("histórico de orçamentos", () => {
     h = r3.historico;
     expect(h).toHaveLength(1);
     expect(h[0]!.versoes).toHaveLength(2);
-    expect(ultimaVersao(h[0]!).valores[0]).toBe(5445);
-    expect(h[0]!.versoes[0]!.valores[0]).toBe(6050); // versão antiga preservada
+    expect(ultimaVersao(h[0]!).valores[0]).toBe(5500);
+    expect(h[0]!.versoes[0]!.valores[0]).toBe(6100); // versão antiga preservada
   });
 
   it("duplicar gera outro orçamento; remover tira do histórico", () => {

@@ -51,7 +51,7 @@ export interface Proposta {
   eventoOutro: string; // texto livre quando evento === "Outras festas"
   data: string; // dd/mm/aaaa
   local: string;
-  deslocamento: string; // "" => "R$ ISENTO"; senão valor digitado (ex.: "350,00")
+  deslocamento: string; // "" => "A CONFIRMAR"; "isento" => "R$ ISENTO"; senão valor (ex.: "350,00")
   convidados: number | null;
   duracao: number | null; // horas
   contato: string;

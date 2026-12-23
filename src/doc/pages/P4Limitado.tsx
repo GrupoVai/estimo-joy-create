@@ -55,7 +55,16 @@ function Coluna({ op, x, xTitulo }: { op: 0 | 1; x: number; xTitulo: number }) {
               <E k={`lim.faixa.${f}.nome`} def={nome} />
             </div>
             <div>
-              Valor/Unidade: <E k={`lim.unit.${f}`} def={`R$${numBR(lim.unitarios[f] ?? 0)}`} />
+              Valor/Unidade:{" "}
+              <E
+                k={`lim.unit.${op}.${f}`}
+                def={
+                  Math.abs(lim.unidades[op] * (lim.unitarios[f] ?? 0) - (lim.totais[op][f] ?? 0)) <
+                  0.01
+                    ? `R$${numBR(lim.unitarios[f] ?? 0)}`
+                    : "incluso no total"
+                }
+              />
             </div>
             <div>
               Valor total: <E k={`lim.total.${op}.${f}`} def={brlBR(lim.totais[op][f] ?? 0)} />

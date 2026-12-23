@@ -1,4 +1,5 @@
 import { E, useDoc } from "../context";
+import { textoDeslocamento } from "../pricing";
 import { COR, Img, Page, Txt } from "../layout";
 import { tipoEvento } from "./P1Capa";
 import { Frame, Logo } from "./comuns";
@@ -14,12 +15,14 @@ function Campo({
   yLabel,
   yValor,
   sizeValor = 14.86,
+  lh = 16.5,
   children,
 }: {
   label: string;
   yLabel: number;
   yValor: number;
   sizeValor?: number;
+  lh?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -33,7 +36,7 @@ function Campo({
         size={sizeValor}
         color={TERRA}
         w={150}
-        lh={16.5}
+        lh={lh}
         tracking={sizeValor * TRACK}
       >
         {children}
@@ -45,7 +48,7 @@ function Campo({
 export function P3Proposta() {
   const { p, setField } = useDoc();
   const evento = tipoEvento(p.evento, p.eventoOutro).toUpperCase();
-  const deslocamento = p.deslocamento.trim() ? `R$ ${p.deslocamento.trim()}` : "R$ ISENTO";
+  const deslocamento = textoDeslocamento(p.deslocamento);
   const convidados = p.convidados !== null ? String(p.convidados) : "";
   const duracao = p.duracao !== null ? `${p.duracao} HORAS` : "";
   return (
@@ -65,7 +68,13 @@ export function P3Proposta() {
       <Campo label="EVENTO:" yLabel={295.9} yValor={310.9} sizeValor={13.85}>
         <E k="p3.evento" def={evento} normalize={(t) => t.toUpperCase()} />
       </Campo>
-      <Campo label="LOCAL:" yLabel={342.4} yValor={358.9}>
+      {/* nome de local longo: letra menor para não invadir o campo de baixo */}
+      <Campo
+        label="LOCAL:"
+        yLabel={342.4}
+        yValor={358.9}
+        {...(p.local.length > 36 ? { sizeValor: 10, lh: 11.5 } : {})}
+      >
         <E field="local" def={p.local.toUpperCase()} normalize={(t) => t.toUpperCase()} />
       </Campo>
       <Campo label="DESLOCAMENTO:" yLabel={408.4} yValor={424.9}>

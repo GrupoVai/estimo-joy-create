@@ -118,13 +118,29 @@ export function aplicarAjuste(valor: number, ajuste: Ajuste | null): number {
   return ajuste.tipo === "pct" ? valor * (1 + ajuste.valor / 100) : valor + ajuste.valor;
 }
 
-/** R2 — preço = convidados_faixa × R$/pessoa ÷ horasBase × horas × (1 + acréscimo). */
+/** Todo valor de pacote calculado sobe para o próximo múltiplo de R$ 100 (exato fica igual). */
+export function arredondarPacote(valor: number): number {
+  // toFixed remove o ruído de ponto flutuante (6000.000000001 não pode virar 6100)
+  return Math.ceil(Number(valor.toFixed(2)) / 100) * 100;
+}
+
+/** Mistura de marcas: média entre a opção da vodka e a opção do gin, depois arredonda. */
+export function misturaMarcas(valorOpcaoVodka: number, valorOpcaoGin: number): number {
+  return arredondarPacote((valorOpcaoVodka + valorOpcaoGin) / 2);
+}
+
+/**
+ * R2 — preço = convidados_faixa × R$/pessoa ÷ horasBase × horas × (1 + acréscimo).
+ * Até `limiteOpenBar` convidados cobra-se o mínimo (limiteOpenBar pessoas, R$/pessoa da aba 100).
+ */
 export function calcularOpenBar(p: Proposta, cfg: Config): CalculoOpenBar {
   const avisos: string[] = [];
   const convidados = p.convidados ?? cfg.limiteOpenBar;
   const manual = p.precos ?? {};
-  const faixa = manual.faixaOpenBar ?? faixaOpenBar(convidados, cfg);
-  const row = cfg.openBar.faixas.find((f) => f.convidados === faixa) ?? cfg.openBar.faixas[0];
+  const minimo = manual.faixaOpenBar == null && convidados <= cfg.limiteOpenBar;
+  const aba = manual.faixaOpenBar ?? faixaOpenBar(convidados, cfg);
+  const row = cfg.openBar.faixas.find((f) => f.convidados === aba) ?? cfg.openBar.faixas[0];
+  const faixa = minimo ? cfg.limiteOpenBar : aba;
   const horas = p.duracao ?? cfg.openBar.horasBase;
   if (horas < 2 || horas > 8)
     avisos.push(`Duração de ${horas}h está fora da tabela (2 a 8h) — valor extrapolado.`);
@@ -137,7 +153,12 @@ export function calcularOpenBar(p: Proposta, cfg: Config): CalculoOpenBar {
   const base = pessoa.map(
     (v) => ((faixa * v) / cfg.openBar.horasBase) * horas * (1 + pct / 100),
   ) as [number, number, number, number];
-  const valores = base.map((v) => aplicarAjuste(v, p.ajuste)) as [number, number, number, number];
+  const valores = base.map((v) => arredondarPacote(aplicarAjuste(v, p.ajuste))) as [
+    number,
+    number,
+    number,
+    number,
+  ];
   return { faixa, acrescimoPct: pct, valores, valoresBase: base, avisos };
 }
 
@@ -155,7 +176,7 @@ export function calcularLimitado(p: Proposta, cfg: Config): CalculoLimitado {
     number,
   ];
   const totais = unidades.map((u) =>
-    unitarios.map((v) => aplicarAjuste(u * v, p.ajuste)),
+    unitarios.map((v) => arredondarPacote(aplicarAjuste(u * v, p.ajuste))),
   ) as CalculoLimitado["totais"];
   return { unidades, unitarios, totais };
 }
@@ -189,6 +210,14 @@ export function calcular(p: Proposta, cfg: Config): Calculo {
 }
 
 // ---------- formatação ----------
+/** Sem valor => "A CONFIRMAR"; "isento" => "ISENTO"; nunca repete o "R$". */
+export function textoDeslocamento(valor: string): string {
+  const v = valor.trim().replace(/^(r\$\s*)+/i, "");
+  if (!v || /confirmar/i.test(v)) return "A CONFIRMAR";
+  if (/^isento$/i.test(v)) return "R$ ISENTO";
+  return `R$ ${v}`;
+}
+
 const brl = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** 6050 => "6.050,00" */
