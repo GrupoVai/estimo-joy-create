@@ -2,7 +2,7 @@
 // Uso: node bot/gerar.mjs entrada.json saida.json   (rodar na raiz do repositório)
 // entrada: { "proposta": { ...campos de Proposta... }, "precos_pedidos": { "ob.preco.0": "R$ 6.000,00" } }
 // saida:   { dados, valores, avisos, pdf_base64 }
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -99,6 +99,16 @@ try {
   await espera(1500);
   const pdf = await cdp("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   ws.close();
+  // o n8n guarda o PDF numa tabela com pouco espaço: comprime quando houver Ghostscript
+  try {
+    const bruto = join(perfil, "bruto.pdf");
+    const menor = join(perfil, "menor.pdf");
+    await writeFile(bruto, Buffer.from(pdf.data, "base64"));
+    execFileSync("gs", ["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", "-dPDFSETTINGS=/ebook", `-sOutputFile=${menor}`, bruto]);
+    pdf.data = (await readFile(menor)).toString("base64");
+  } catch {
+    // sem Ghostscript o PDF segue sem compressão
+  }
 
   const valores =
     calculo.regime === "openbar"
